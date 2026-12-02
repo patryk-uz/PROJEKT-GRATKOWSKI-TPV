@@ -299,6 +299,122 @@
     });
   }
 
+  // --- LOBBY W PRAWYM GÓRNYM ROGU ---
+  function initLobbyWidget() {
+    if ($('lobby-widget')) return;
+
+    const style = document.createElement('style');
+    style.textContent = `
+      .lobby-widget {
+        position: fixed;
+        top: 24px;
+        right: 24px;
+        z-index: 999;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        background: rgba(15, 23, 42, 0.85);
+        backdrop-filter: blur(8px);
+        padding: 14px 18px;
+        border-radius: 14px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        min-width: 190px;
+      }
+      .lobby-title {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 1.5px;
+        color: #94a3b8;
+        font-weight: bold;
+      }
+      .lobby-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .player-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .player-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        background: #1e293b;
+        border: 2px solid #334155;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+      }
+      .player-row.is-me .player-avatar {
+        border-color: #38bdf8;
+        box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+      }
+      .player-info {
+        display: flex;
+        flex-direction: column;
+      }
+      .player-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: #f1f5f9;
+      }
+      .player-balance {
+        font-size: 12px;
+        color: #4ade80;
+        font-family: monospace;
+        font-weight: bold;
+      }
+    `;
+    document.head.append(style);
+
+    const widget = document.createElement('aside');
+    widget.id = 'lobby-widget';
+    widget.className = 'lobby-widget';
+    widget.hidden = true;
+    widget.innerHTML = `
+      <span class="lobby-title" id="lobby-title">W lobby (1)</span>
+      <div class="lobby-list" id="lobby-list"></div>
+    `;
+    document.body.append(widget);
+  }
+
+  async function renderLobby() {
+    initLobbyWidget();
+    const widget = $('lobby-widget');
+    if (!user) {
+      widget.hidden = true;
+      return;
+    }
+    widget.hidden = false;
+
+    const myNick = user.email ? user.email.split('@')[0] : 'Ty';
+    const players = [
+      { id: user.id, nick: `${myNick} (Ty)`, balance: balance, avatar: '👑', isMe: true }
+    ];
+
+    $('lobby-title').textContent = `W lobby (${players.length})`;
+    const list = $('lobby-list');
+    list.replaceChildren();
+
+    players.forEach(p => {
+      const row = document.createElement('div');
+      row.className = `player-row ${p.isMe ? 'is-me' : ''}`;
+      const balText = p.balance == null ? '—' : p.balance <= 0 ? 'BANKRUT' : `${p.balance} żet.`;
+      row.innerHTML = `
+        <div class="player-avatar">${p.avatar}</div>
+        <div class="player-info">
+          <span class="player-name">${p.nick}</span>
+          <span class="player-balance">${balText}</span>
+        </div>
+      `;
+      list.append(row);
+    });
+  }
+
   async function refresh(expected = generation) {
     const result = await limited(client.rpc('casino_open_wallet'));
     if (expected !== generation || !user) return;
@@ -306,6 +422,7 @@
 
     balance = Number(result.data);
     $('balance').textContent = String(balance);
+    renderLobby();
     controls();
 
     const history = await limited(client.from('casino_rounds')
@@ -332,6 +449,7 @@
     $('account').textContent = user?.email || '';
     $('auth-panel').hidden = !!user;
     $('game-panel').hidden = !user;
+    renderLobby();
     $('result').textContent = '';
     renderHistory([]);
     blackjack.reset();
@@ -419,7 +537,6 @@
           p_type: type,
           p_number: type === 'number' ? number : null
         };
-        // Przy ponowieniu wysyłamy ten sam identyfikator rundy.
         localStorage.setItem(storageKey, JSON.stringify(request));
         pending = request;
       }
@@ -445,6 +562,7 @@
       showRouletteResult(row, bet);
       balance = Number(row.balance_after);
       $('balance').textContent = String(balance);
+      renderLobby();
       const color = row.result === 0 ? 'zielony' : reds.includes(row.result) ? 'czerwony' : 'czarny';
       $('result').textContent = `Wynik: ${row.result} (${color}). Wypłata: ${row.payout} żetonów. Zmiana salda: ${row.payout - row.bet}.`;
       status('');
@@ -519,6 +637,7 @@
         const payout = bet * multiplier;
         balance += payout - bet;
         $('balance').textContent = String(balance);
+        renderLobby();
         playResultSound(payout > 0);
 
         $('slots-result').textContent = payout > 0
