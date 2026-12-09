@@ -299,75 +299,39 @@
     });
   }
 
-  // --- LOBBY W PRAWYM GÓRNYM ROGU ---
+  // --- LOBBY MULTIPLAYER (SUPABASE REALTIME PRESENCE) ---
+  let lobbyChannel = null;
+  let currentRoomCode = null;
+  let lobbyMembers = {};
+
   function initLobbyWidget() {
     if ($('lobby-widget')) return;
 
     const style = document.createElement('style');
     style.textContent = `
       .lobby-widget {
-        position: fixed;
-        top: 24px;
-        right: 24px;
-        z-index: 999;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        background: rgba(15, 23, 42, 0.85);
-        backdrop-filter: blur(8px);
-        padding: 14px 18px;
-        border-radius: 14px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-        min-width: 190px;
+        position: fixed; top: 24px; right: 24px; z-index: 999;
+        display: flex; flex-direction: column; gap: 12px;
+        background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(8px);
+        padding: 16px 18px; border-radius: 14px;
+        border: 1px solid #334155; box-shadow: 0 8px 25px rgba(0,0,0,0.5);
+        width: 240px;
       }
-      .lobby-title {
-        font-size: 11px;
-        text-transform: uppercase;
-        letter-spacing: 1.5px;
-        color: #94a3b8;
-        font-weight: bold;
-      }
-      .lobby-list {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-      .player-row {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-      .player-avatar {
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        background: #1e293b;
-        border: 2px solid #334155;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 16px;
-      }
-      .player-row.is-me .player-avatar {
-        border-color: #38bdf8;
-        box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
-      }
-      .player-info {
-        display: flex;
-        flex-direction: column;
-      }
-      .player-name {
-        font-size: 13px;
-        font-weight: 600;
-        color: #f1f5f9;
-      }
-      .player-balance {
-        font-size: 12px;
-        color: #4ade80;
-        font-family: monospace;
-        font-weight: bold;
-      }
+      .lobby-header { display: flex; justify-content: space-between; align-items: center; }
+      .lobby-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1.4px; color: #94a3b8; font-weight: bold; }
+      .lobby-code-badge { background: #1e293b; color: #38bdf8; padding: 3px 8px; border-radius: 6px; font-family: monospace; font-weight: bold; font-size: 12px; border: 1px solid #38bdf8; cursor: pointer; }
+      .lobby-controls { display: flex; flex-direction: column; gap: 8px; }
+      .lobby-join-row { display: flex; gap: 6px; }
+      .lobby-join-row input { padding: 7px 10px; font-size: 12px; text-transform: uppercase; font-family: monospace; }
+      .lobby-btn-sm { padding: 7px 10px; font-size: 12px; white-space: nowrap; }
+      .lobby-list { display: flex; flex-direction: column; gap: 10px; }
+      .player-row { display: flex; align-items: center; gap: 10px; }
+      .player-avatar { width: 34px; height: 34px; border-radius: 50%; background: #1e293b; border: 2px solid #334155; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+      .player-row.is-me .player-avatar { border-color: #38bdf8; box-shadow: 0 0 10px rgba(56,189,248,0.4); }
+      .player-info { display: flex; flex-direction: column; min-width: 0; }
+      .player-name { font-size: 13px; font-weight: 600; color: #f1f5f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .player-balance { font-size: 12px; color: #4ade80; font-family: monospace; font-weight: bold; }
+      @media (max-width: 768px) { .lobby-widget { position: static; width: 100%; margin: 16px 0; } }
     `;
     document.head.append(style);
 
@@ -376,13 +340,97 @@
     widget.className = 'lobby-widget';
     widget.hidden = true;
     widget.innerHTML = `
-      <span class="lobby-title" id="lobby-title">W lobby (1)</span>
+      <div class="lobby-header">
+        <span class="lobby-title" id="lobby-title">Lobby</span>
+        <span class="lobby-code-badge" id="lobby-code-badge" title="Kliknij, aby skopiować kod" hidden></span>
+      </div>
+      <div class="lobby-controls" id="lobby-controls">
+        <button type="button" class="lobby-btn-sm" id="lobby-create-btn">+ Stwórz lobby</button>
+        <div class="lobby-join-row">
+          <input type="text" id="lobby-code-input" placeholder="KOD (np. A7K9)" maxlength="6">
+          <button type="button" class="secondary lobby-btn-sm" id="lobby-join-btn">Dołącz</button>
+        </div>
+      </div>
       <div class="lobby-list" id="lobby-list"></div>
+      <button type="button" class="secondary lobby-btn-sm" id="lobby-leave-btn" hidden>Opuść lobby</button>
     `;
     document.body.append(widget);
+
+    $('lobby-create-btn').addEventListener('click', () => {
+      const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+      joinLobby(code);
+    });
+
+    $('lobby-join-btn').addEventListener('click', () => {
+      const code = $('lobby-code-input').value.trim().toUpperCase();
+      if (code.length >= 3) joinLobby(code);
+    });
+
+    $('lobby-leave-btn').addEventListener('click', leaveLobby);
+
+    $('lobby-code-badge').addEventListener('click', () => {
+      if (!currentRoomCode) return;
+      navigator.clipboard?.writeText(currentRoomCode);
+      const badge = $('lobby-code-badge');
+      badge.textContent = 'Skopiowano!';
+      setTimeout(() => { badge.textContent = `KOD: ${currentRoomCode}`; }, 1200);
+    });
   }
 
-  async function renderLobby() {
+  async function leaveLobby() {
+    if (lobbyChannel) {
+      await client.removeChannel(lobbyChannel);
+      lobbyChannel = null;
+    }
+    currentRoomCode = null;
+    lobbyMembers = {};
+    renderLobby();
+  }
+
+  async function joinLobby(code) {
+    if (!user) return;
+    await leaveLobby();
+    currentRoomCode = code;
+
+    lobbyChannel = client.channel(`casino-lobby-${code}`, {
+      config: { presence: { key: user.id } }
+    });
+
+    lobbyChannel
+      .on('presence', { event: 'sync' }, () => {
+        const state = lobbyChannel.presenceState();
+        const updated = {};
+        Object.keys(state).forEach(uid => {
+          const entries = state[uid];
+          if (entries && entries.length > 0) {
+            updated[uid] = entries[entries.length - 1];
+          }
+        });
+        lobbyMembers = updated;
+        renderLobby();
+      })
+      .subscribe(async status => {
+        console.log('Status kanału lobby:', status); // Podgląd w konsoli F12
+        if (status === 'SUBSCRIBED') {
+          await syncMyLobbyState();
+        }
+      });
+
+    renderLobby();
+  }
+
+  async function syncMyLobbyState() {
+    if (!lobbyChannel || !user) return;
+    const myNick = user.email ? user.email.split('@')[0] : 'Gracz';
+    await lobbyChannel.track({
+      user_id: user.id,
+      nick: myNick,
+      balance: balance,
+      joined_at: Date.now()
+    });
+  }
+
+  function renderLobby() {
     initLobbyWidget();
     const widget = $('lobby-widget');
     if (!user) {
@@ -391,21 +439,41 @@
     }
     widget.hidden = false;
 
-    const myNick = user.email ? user.email.split('@')[0] : 'Ty';
-    const players = [
-      { id: user.id, nick: `${myNick} (Ty)`, balance: balance, avatar: '👑', isMe: true }
-    ];
+    const inRoom = Boolean(currentRoomCode);
+    $('lobby-controls').hidden = inRoom;
+    $('lobby-leave-btn').hidden = !inRoom;
+    $('lobby-code-badge').hidden = !inRoom;
+    if (inRoom) $('lobby-code-badge').textContent = `KOD: ${currentRoomCode}`;
 
-    $('lobby-title').textContent = `W lobby (${players.length})`;
+    const avatars = ['👑', '🎩', '🕶️', '🎮', '🎲', '🃏'];
+    const myNick = user.email ? user.email.split('@')[0] : 'Ty';
+
+    let players = [];
+    if (!inRoom) {
+      $('lobby-title').textContent = 'Tryb solo';
+      players = [{ user_id: user.id, nick: `${myNick} (Ty)`, balance, isMe: true }];
+    } else {
+      const listFromRoom = Object.values(lobbyMembers);
+      if (!listFromRoom.some(p => p.user_id === user.id)) {
+        listFromRoom.unshift({ user_id: user.id, nick: myNick, balance });
+      }
+      players = listFromRoom.map(p => ({
+        ...p,
+        isMe: p.user_id === user.id,
+        nick: p.user_id === user.id ? `${p.nick} (Ty)` : p.nick
+      }));
+      $('lobby-title').textContent = `W lobby (${players.length})`;
+    }
+
     const list = $('lobby-list');
     list.replaceChildren();
 
-    players.forEach(p => {
+    players.forEach((p, idx) => {
       const row = document.createElement('div');
       row.className = `player-row ${p.isMe ? 'is-me' : ''}`;
       const balText = p.balance == null ? '—' : p.balance <= 0 ? 'BANKRUT' : `${p.balance} żet.`;
       row.innerHTML = `
-        <div class="player-avatar">${p.avatar}</div>
+        <div class="player-avatar">${p.isMe ? '👑' : avatars[(idx + 1) % avatars.length]}</div>
         <div class="player-info">
           <span class="player-name">${p.nick}</span>
           <span class="player-balance">${balText}</span>
@@ -414,8 +482,7 @@
       list.append(row);
     });
   }
-
-  async function refresh(expected = generation) {
+    async function refresh(expected = generation) {
     const result = await limited(client.rpc('casino_open_wallet'));
     if (expected !== generation || !user) return;
     if (result.error) throw result.error;
@@ -423,6 +490,7 @@
     balance = Number(result.data);
     $('balance').textContent = String(balance);
     renderLobby();
+    syncMyLobbyState();
     controls();
 
     const history = await limited(client.from('casino_rounds')
@@ -438,6 +506,8 @@
   async function changeSession(session) {
     const next = session?.user || null;
     if (user && next?.id === user.id) return;
+  
+    await leaveLobby();
 
     user = next;
     generation++;
@@ -563,6 +633,7 @@
       balance = Number(row.balance_after);
       $('balance').textContent = String(balance);
       renderLobby();
+      syncMyLobbyState();
       const color = row.result === 0 ? 'zielony' : reds.includes(row.result) ? 'czerwony' : 'czarny';
       $('result').textContent = `Wynik: ${row.result} (${color}). Wypłata: ${row.payout} żetonów. Zmiana salda: ${row.payout - row.bet}.`;
       status('');
@@ -638,6 +709,7 @@
         balance += payout - bet;
         $('balance').textContent = String(balance);
         renderLobby();
+        syncMyLobbyState();
         playResultSound(payout > 0);
 
         $('slots-result').textContent = payout > 0
