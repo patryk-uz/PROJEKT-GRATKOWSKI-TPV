@@ -242,13 +242,13 @@
         animationCancel = window.createSlotsAnimation(reels, symbols, {
           symbols: SLOT_SYMBOLS,
           turbo,
-          onReelStep: window.CasinoAudio?.playReelStep,
           onReelStop: index => {
             reels[index].classList.add('is-stopped');
             window.CasinoAudio?.playReelStop(index);
           }
         });
 
+        window.CasinoAudio?.startReels(animationCancel.durationMs);
         const animationResult = await animationCancel.finished;
         animationCancel = null;
         if (animationResult.cancelled || destroyed) {
@@ -285,6 +285,7 @@
         feedback.textContent = 'Nie udało się zakończyć spina.';
         onError(error);
       } finally {
+        window.CasinoAudio?.stopReels();
         spinning = false;
         updateControls();
       }

@@ -42,7 +42,6 @@
     let cancelled = false;
     let resolved = false;
     const stopped = new Set();
-    const lastSteps = reels.map(() => 0);
     let resolveFinished;
 
     const finished = new Promise(resolve => {
@@ -110,11 +109,6 @@
         if (progress < 1) {
           allStopped = false;
           const position = easeOutCubic(progress) * stepsPerReel;
-          const step = Math.floor(position);
-          if (step !== lastSteps[index]) {
-            lastSteps[index] = step;
-            options.onReelStep?.(index, progress);
-          }
           const symbolHeight = (reel.clientHeight || 216) / 3;
           tracks[index].style.transform =
             `translate3d(0, ${-position * symbolHeight}px, 0)`;
@@ -171,6 +165,7 @@
     }
 
     cancel.finished = finished;
+    cancel.durationMs = duration + stagger * (reels.length - 1);
     frameId = window.requestAnimationFrame(tick);
     return cancel;
   };

@@ -8,7 +8,7 @@ PODMIANA
 2. Na GitHubie wejdź do istniejącego folderu public.
 3. Add file → Upload files.
 4. Przeciągnij całą ZAWARTOŚĆ public z paczki, łącznie z folderem vendor.
-   Motyw Neon Vegas wymaga plików neon.css, theme.js i cards.svg obok index.html.
+   Motyw Neon Vegas wymaga plików neon.css, theme.js, cards.svg i neon.wav obok index.html.
    Zatwierdź Commit changes.
    Nie twórz public/public. Nie wgrywaj samego ZIP-a.
 5. Stare vendor/react.js, vendor/react-dom.js i ich LICENSE możesz usunąć.

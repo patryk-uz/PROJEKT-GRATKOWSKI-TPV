@@ -9,24 +9,54 @@
 
   const isNeon = () => document.documentElement.dataset.theme === 'neon';
   const activeSources = new Set();
-  let noiseBuffer;
-  let nextReelClick = 0;
+  let neonBuffer;
+  let loading;
+  let wheelSource;
+  let reelSource;
 
-  function startSource(source, start, end) {
+  // Początek i długość nagrań w neon.wav, w sekundach.
+  const clips = {
+    wheel: [0, 2.8], reels: [2.8, 2.45], latch: [5.25, 0.3],
+    win: [5.55, 1.6], loss: [7.15, 0.85],
+    cards: [8, 8.32, 8.64, 8.96].map(offset => [offset, 0.32]),
+    push: [9.28, 0.32], button: [9.6, 0.32]
+  };
+
+  function loadNeon() {
+    if (!isNeon() || loading || neonBuffer) return;
+    loading = fetch('/neon.wav?v=1')
+      .then(response => {
+        if (!response.ok) throw new Error(response.statusText);
+        return response.arrayBuffer();
+      })
+      .then(bytes => new OfflineAudioContext(1, 1, 24000).decodeAudioData(bytes))
+      .then(buffer => { neonBuffer = buffer; })
+      .catch(error => {
+        loading = null;
+        console.warn('Nie udało się wczytać efektów Neon Vegas', error);
+      });
+  }
+  loadNeon();
+
+  function startSource(source, start, end, offset = 0) {
     activeSources.add(source);
     source.onended = () => activeSources.delete(source);
-    source.start(start);
+    source.start(start, offset);
     source.stop(end);
   }
 
   // Wycisz również efekty zaplanowane z wyprzedzeniem, np. rozdanie kart.
   function silenceEffects() {
-    nextReelClick = 0;
+    wheelSource = reelSource = null;
     for (const source of activeSources) source.stop();
     activeSources.clear();
   }
 
-  document.getElementById('theme')?.addEventListener('change', silenceEffects);
+  document.addEventListener('change', event => {
+    if (event.target.id !== 'theme') return;
+    silenceEffects();
+    loadNeon();
+  });
 
   function ensureAudio() {
     if (!soundEnabled) return null;
@@ -70,79 +100,34 @@
     startSource(oscillator, start, start + duration);
   }
 
-  // Neon: ruch filtra na szumie daje szelest, szybki zjazd oscylatora – uderzenie.
-  function effect(kind, from, to, duration, volume, delay = 0, attack = 0.002) {
+  function playClip([offset, length], rate = 1, delay = 0, skip = 0) {
     const ctx = ensureAudio();
-    if (!ctx) return;
+    if (!ctx || !neonBuffer || skip >= length) return;
+    const source = ctx.createBufferSource();
+    source.buffer = neonBuffer;
+    source.playbackRate.value = rate;
+    source.connect(masterGain);
     const start = ctx.currentTime + delay;
-    const end = start + duration;
-    const envelope = ctx.createGain();
-    let source, frequency;
-
-    if (kind === 'noise') {
-      if (!noiseBuffer) {
-        noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-        const samples = noiseBuffer.getChannelData(0);
-        for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-      }
-      source = ctx.createBufferSource();
-      source.buffer = noiseBuffer;
-      source.loop = true;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.Q.value = 1.4;
-      frequency = filter.frequency;
-      source.connect(filter);
-      filter.connect(envelope);
-    } else {
-      source = ctx.createOscillator();
-      source.type = kind;
-      frequency = source.frequency;
-      source.connect(envelope);
-    }
-
-    frequency.setValueAtTime(from, start);
-    frequency.exponentialRampToValueAtTime(to, end);
-    envelope.gain.setValueAtTime(0, start);
-    envelope.gain.linearRampToValueAtTime(volume, start + attack);
-    envelope.gain.exponentialRampToValueAtTime(0.0001, end);
-    envelope.connect(masterGain);
-    startSource(source, start, end);
+    startSource(source, start, start + (length - skip) / rate, offset + skip);
+    return source;
   }
 
-  function neonResult(outcome) {
-    if (outcome === 'win') {
-      // Rozbłysk i kaskada metalicznych zderzeń żetonów.
-      effect('noise', 480, 7400, 0.86, 0.24, 0, 0.14);
-      effect('sine', 195, 48, 0.36, 0.16);
-      for (let i = 0; i < 16; i++) {
-        const delay = 0.09 + Math.random() * 0.68;
-        const impact = 1600 + Math.random() * 1900;
-        effect('sine', impact, impact * 0.94, 0.19, 0.033, delay);
-        effect('sine', impact * 1.71, impact * 1.65, 0.09, 0.014, delay);
-      }
-    } else if (outcome === 'push') {
-      effect('noise', 3800, 870, 0.24, 0.23);
-      effect('sine', 890, 360, 0.09, 0.06, 0.085);
-    } else {
-      // Krótkie wygaszenie z basowym impulsem.
-      effect('triangle', 370, 54, 0.58, 0.11, 0, 0.025);
-      effect('noise', 2700, 180, 0.52, 0.22, 0, 0.04);
-      effect('sine', 144, 43, 0.32, 0.13, 0.18);
-    }
+  function startReels(durationMs) {
+    if (!isNeon()) return;
+    // Turbo skraca pracę silnika, bez przyspieszania nagrania trzykrotnie.
+    const seconds = durationMs / 1000;
+    const rate = Math.min(1.16, clips.reels[1] / seconds);
+    reelSource = playClip(clips.reels, rate, 0, Math.max(0, clips.reels[1] - seconds * rate));
   }
 
-  function playReelStep(index, progress) {
-    if (!isNeon() || !soundEnabled || !audioContext) return;
-    // Kilka bębnów może przekroczyć granicę symbolu w tej samej klatce.
-    const now = audioContext.currentTime;
-    if (now < nextReelClick) return;
-    nextReelClick = now + 0.026;
-    effect('noise', 4600 - progress * 2300, 940, 0.046, 0.16);
-    effect('triangle', 760 + index * 75, 190, 0.04, 0.048);
+  function stopReels() {
+    reelSource?.stop();
+    reelSource = null;
   }
 
   function stopRoulette() {
+    wheelSource?.stop();
+    wheelSource = null;
     if (rouletteTickTimer !== null) {
       window.clearTimeout(rouletteTickTimer);
     }
@@ -154,12 +139,7 @@
     if (!soundEnabled) return;
 
     ensureAudio();
-    if (isNeon()) {
-      effect('sine', 270, 55, 0.22, 0.14);
-      effect('noise', 650, 3800, Math.min(0.45, duration / 1000), 0.2, 0, 0.06);
-    } else {
-      playTone(110, 0.12, 0.025, 'sawtooth');
-    }
+    if (!isNeon()) playTone(110, 0.12, 0.025, 'sawtooth');
     const startedAt = performance.now();
 
     function tick() {
@@ -168,12 +148,11 @@
       if (progress >= 1) return;
 
       if (isNeon()) {
-        const speed = 1 - progress;
-        const gap = 34 + 172 * progress ** 3;
-        effect('noise', 1700 + 2400 * speed, 480, gap / 480, 0.12);
-        effect('sine', 1450 + 680 * speed, 560, 0.055, 0.055);
-        effect('sine', 380, 125, 0.074, 0.045 + progress * 0.04);
-        rouletteTickTimer = window.setTimeout(tick, gap);
+        const remaining = (duration - (performance.now() - startedAt)) / 1000;
+        if (!wheelSource) {
+          wheelSource = playClip(clips.wheel, 1, 0, Math.max(0, clips.wheel[1] - remaining));
+        }
+        rouletteTickTimer = window.setTimeout(tick, 80);
         return;
       }
 
@@ -197,7 +176,11 @@
     if (outcome === true) outcome = 'win';
     if (outcome === false) outcome = 'loss';
     if (!soundEnabled) return;
-    if (isNeon()) return neonResult(outcome);
+    if (isNeon()) {
+      const clip = outcome === 'win' ? clips.win : outcome === 'push' ? clips.push : clips.loss;
+      playClip(clip, 1, 0.17);
+      return;
+    }
 
     if (outcome === 'win') {
       [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach(
@@ -224,9 +207,7 @@
 
   function playReelStop(index = 0) {
     if (isNeon()) {
-      effect('sine', 235, 48, 0.18, 0.15);
-      effect('noise', 5300, 620, 0.115, 0.29);
-      effect('triangle', 1800 + index * 180, 320, 0.081, 0.065, 0.016);
+      playClip(clips.latch, [0.96, 1.04, 0.91][index]);
       return;
     }
     playTone(480 + index * 95, 0.08, 0.04, 'triangle');
@@ -234,9 +215,7 @@
 
   function playCard(index = 0, delay = 0) {
     if (isNeon()) {
-      effect('noise', 1300 + index * 120, 6900, 0.126, 0.21, delay, 0.035);
-      effect('noise', 4200, 650, 0.078, 0.22, delay + 0.052);
-      effect('sine', 410, 95, 0.08, 0.08, delay + 0.056);
+      playClip(clips.cards[index % clips.cards.length], 1, delay);
       return;
     }
     const notes = [440, 523.25, 659.25, 783.99];
@@ -245,8 +224,7 @@
 
   function playAction() {
     if (isNeon()) {
-      effect('sine', 960, 155, 0.085, 0.085);
-      effect('noise', 3100, 850, 0.062, 0.15);
+      playClip(clips.button);
       return;
     }
     playTone(330, 0.06, 0.025, 'triangle');
@@ -300,7 +278,8 @@
     ensureAudio,
     playAction,
     playCard,
-    playReelStep,
+    startReels,
+    stopReels,
     playReelStop,
     playResult,
     startRoulette,
