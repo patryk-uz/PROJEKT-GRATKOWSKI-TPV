@@ -1,0 +1,253 @@
+.theme-picker {
+  float: right;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.theme-picker select { width: auto; padding: 9px; }
+@media (max-width: 650px) {
+  .theme-picker { float: none; justify-content: flex-end; margin-bottom: 20px; }
+}
+
+:root[data-theme="neon"] {
+  --gold: #ffdf73;
+  --pink: #ff399e;
+  --mint: #55ffdf;
+  --metal: linear-gradient(175deg, #fff8ac, #ffcb32 48%, #ff8c13);
+  --glass: linear-gradient(135deg, #33145ff7, #140c31fa 65%);
+  --bulbs: radial-gradient(circle, #fffeda 1px, #ffbf26 2px, #ff377645 4px, transparent 6px) 0 center / 18px 100% repeat-x;
+  background: #0e0522;
+  color: #fff;
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+  accent-color: var(--pink);
+
+  & body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(ellipse at 5% 10%, #ec008c55, transparent 48%),
+      radial-gradient(ellipse at 95% 70%, #4200ec88, transparent 52%),
+      repeating-conic-gradient(from 6deg at 50% 45%, #af65ff0b 0deg 7deg, transparent 7deg 14deg),
+      radial-gradient(ellipse at center, #440d78, #09031a 80%);
+  }
+
+  & main { margin: 32px auto; }
+  & header { border-bottom: 1px solid #d479ff59; padding-bottom: 14px; }
+  & header p { margin: 0; font-size: 14px; }
+  & header .eyebrow { font-size: 11px; }
+  & h1, & h2, & .card strong {
+    font-family: "Arial Black", "Avenir Next", sans-serif;
+    font-weight: 900;
+    text-transform: uppercase;
+    line-height: 1.12;
+  }
+  & h1 {
+    width: fit-content;
+    font-size: clamp(32px, 7vw, 66px);
+    letter-spacing: -.055em;
+    transform: skew(-9deg);
+    color: #fff5cd;
+    text-shadow: 0 3px #fc8d02, 0 6px #9d2246, 0 0 22px #ff5f00;
+  }
+  & h1 span { color: #ffdcfa; text-shadow: 0 3px #fa2094, 0 6px #94056a, 0 0 22px #ff00a6; }
+  & .eyebrow, & .lobby-title, & .blackjack-score, & .result { color: var(--mint); }
+  & .muted, & h2 small, & .card span:last-child, & .game-result-kicker { color: #e0cefa; }
+  & .panel, & #lobby-widget, & .game-result-card {
+    border: 1px solid #bd68ff;
+    border-radius: 20px;
+    background: var(--glass);
+    box-shadow: inset 0 1px 9px #bd4dff44, 0 0 18px #9a22ff47, 0 14px 32px #08001288;
+  }
+  & input, & select, & #blackjack-result {
+    border: 1px solid #9255c8;
+    background: #100823;
+    border-radius: 10px;
+  }
+  & :focus-visible { outline-color: var(--mint); }
+  & button {
+    background: var(--metal);
+    border: 1px solid #fff9a6;
+    border-radius: 12px;
+    color: #43142a;
+    box-shadow: 0 3px #b54b00, 0 0 16px #ff91004d;
+    font-weight: 800;
+  }
+  & button.secondary {
+    color: white;
+    background: linear-gradient(#562595, #33155d);
+    border-color: #ba77ff;
+    box-shadow: 0 3px #1a082c;
+  }
+  & button:enabled:hover { filter: brightness(1.16); }
+  & button:enabled:active { transform: translateY(2px); }
+  & #auth-panel {
+    position: relative;
+    margin-left: auto;
+    border-color: var(--pink);
+    box-shadow: 0 0 28px #ff00994d, inset 0 0 18px #ff009924;
+  }
+  & #auth-panel::before {
+    content: "";
+    position: absolute;
+    right: 107%;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background: url(cards.svg) center / contain no-repeat;
+    filter: drop-shadow(0 0 20px #ff198ca6);
+  }
+  & #auth-form button { flex: 1 1 auto; }
+  & .wallet h2, & th, & .player-balance, & #blackjack-result { color: var(--gold); }
+  & .wallet h2 { font-size: 29px; text-shadow: 0 0 16px #ff990075; }
+  & .wallet p { margin: 0; }
+  & .wallet > div { min-width: 0; }
+  & .wallet .actions { margin: 0; }
+  & .lobby-code-badge { background: #100823; color: var(--mint); border-color: currentColor; }
+  & th, & td { border-color: #683691; }
+  & tbody tr:nth-child(odd) { background: #b07aff0d; }
+  & #menu { margin-top: 32px; }
+  & .card {
+    --accent: var(--pink);
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(ellipse at 50% 15%, var(--accent), transparent 70%), #1a0737;
+    border: 2px solid var(--accent);
+    box-shadow: 0 0 15px color-mix(in srgb, var(--accent) 35%, transparent), inset 0 0 20px #0e002c;
+    color: white;
+    border-radius: 20px;
+    padding: 22px 10px 32px;
+    gap: 6px;
+  }
+  & #open-slots { --accent: #bd49ff; }
+  & #open-blackjack { --accent: #00c8b7; }
+  & .card strong { font-size: clamp(21px, 3vw, 29px); text-shadow: 0 3px #8a1b77; }
+  & .icon {
+    display: grid;
+    place-items: center;
+    font-size: 0;
+    height: 135px;
+    filter: drop-shadow(0 7px 7px #120123aa);
+  }
+  & #open-blackjack .icon { background: url(cards.svg) center / contain no-repeat; }
+  & #open-slots .icon::before {
+    content: "777";
+    font: italic 1000 80px/1 "Arial Black", sans-serif;
+    letter-spacing: -.08em;
+    color: #ff134f;
+    -webkit-text-stroke: 3px #fff3a7;
+    text-shadow: 0 5px #f3930e, 0 9px #8d124c;
+    transform: rotate(-8deg);
+  }
+  & #open-roulette .icon::before {
+    content: "";
+    width: 118px;
+    height: 118px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 74% 21%, white 4%, transparent 5%),
+      radial-gradient(circle, #fffac7 4%, #ef9c14 10%, #380937 11% 30%, #ffcc50 31% 35%, transparent 36% 61%, #ffd972 62% 65%, #b55302 67%),
+      repeating-conic-gradient(#f00941 0deg 15deg, #19072a 15deg 30deg);
+  }
+  & .card::after, & .slot-machine-frame::before, & .game-result-card.win::before {
+    content: "";
+    position: absolute;
+    inset: auto 8px 6px;
+    height: 14px;
+    background: var(--bulbs);
+  }
+
+  /* Ruletka */
+  & .roulette-stage { margin: 38px auto; }
+  & .roulette-wheel {
+    border-color: var(--gold);
+    box-shadow: inset 0 0 0 3px #8f4210, 0 0 0 4px #a44203, 0 0 0 7px #ffcb44, 0 0 30px 9px #ff0883ad;
+  }
+  & .roulette-wheel::after {
+    inset: 29%;
+    border: 4px double var(--gold);
+    background: radial-gradient(circle, #150722 35%, #832064 70%, #1a0527);
+    box-shadow: 0 0 0 7px #25051d, 0 0 0 9px #f7bc47;
+  }
+  & .roulette-number:not(.is-winner) { background: transparent; font-size: 10px; }
+  & .roulette-center { background: var(--metal); border: 4px double #9b470c; }
+  & .roulette-pointer { top: -18px; background: var(--mint); }
+  & .roulette-ball { box-shadow: 0 0 10px 3px #fff, 0 3px 6px #000; }
+
+  /* Automat */
+  & .slot-machine-frame {
+    position: relative;
+    padding-block: 26px;
+    border-color: var(--gold);
+    background: linear-gradient(120deg, #eb008b, #5c0b80, #ea0069);
+    box-shadow: 0 0 24px #fa0084aa, inset 0 0 10px #310230;
+  }
+  & .slot-machine-frame::before { inset: 5px 8px auto; }
+  & .slot-machine-frame::after { content: ""; display: block; height: 14px; margin: 6px 0 -20px; background: var(--bulbs); }
+  & .slot-symbol { background: linear-gradient(#ffeac6, white 50%, #ffe1c1); }
+  & .slot-reel::before { height: 100%; background: linear-gradient(#36004788, transparent 33% 67%, #36004788); }
+  & .slot-reel::after { border-block: 2px solid #ff247e; box-shadow: inset 0 0 10px #ff8c00aa; }
+  & .slots-toggle input { accent-color: var(--pink); }
+
+  /* Stół i wyniki */
+  & #blackjack > .grid > div {
+    border: 3px double #ffc458;
+    background: radial-gradient(ellipse at top, #007567, #00252b);
+    box-shadow: inset 0 0 16px #0008;
+  }
+  & #blackjack > .grid > div:last-child { border-color: var(--mint); }
+  & #blackjack h3 { color: #fff4bf; }
+  & .blackjack-hand:empty::before {
+    content: "♠ ♥ ♦ ♣";
+    margin: auto;
+    color: #ffffff52;
+    font-size: 30px;
+  }
+  & .blackjack-card.is-hidden {
+    background: repeating-conic-gradient(#a50b60 0 25%, #580645 25% 50%) 0 0 / 10px 10px;
+    border: 3px double var(--gold);
+    color: white;
+  }
+  & .game-result-card h2 { font-size: clamp(24px, 7vw, 36px); overflow-wrap: anywhere; }
+  & .game-result-card.win {
+    background: radial-gradient(ellipse at top, #af136a, #30044e 75%);
+    border: 3px solid var(--gold);
+    box-shadow: 0 0 52px #ff0084aa, inset 0 0 30px #ffb70055;
+  }
+  & .game-result-card.win h2 { color: var(--gold); text-shadow: 0 0 14px #ff8200; }
+  & .game-result-card.loss { border-color: #ff678d; }
+
+  @media (max-width: 1499px) {
+    & #lobby-widget { position: static; width: min(920px, calc(100% - 32px)); margin: 20px auto; }
+  }
+  @media (max-width: 940px) {
+    & #auth-panel { margin-inline: auto; }
+    & #auth-panel::before { position: static; display: block; height: 132px; margin-bottom: 12px; }
+  }
+  @media (max-width: 600px) {
+    & main { margin-top: 14px; }
+    & .panel { padding: 15px; }
+    & .icon { height: 110px; }
+    & #open-roulette .icon::before { width: 98px; height: 98px; }
+    & .slot-reel { width: min(64px, 20vw); }
+    & h2 { font-size: 20px; }
+    & .section-heading button { padding-inline: 10px; }
+    & fieldset { min-width: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & .card::after, & .slot-machine-frame::before, & .game-result-card.win::before {
+      animation: vegas-lights 1.8s linear infinite;
+    }
+    & #auth-panel::before, & .card:hover .icon { animation: vegas-float 3s ease-in-out infinite alternate; }
+    & #open-roulette:hover .icon::before { animation: vegas-wheel 5s linear infinite; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & .slot-reel.is-spinning { animation: none; }
+    & .card { transition: none; }
+  }
+}
+
+@keyframes vegas-lights { to { background-position: 36px center; } }
+@keyframes vegas-float { to { transform: translateY(-7px) rotate(2deg); } }
+@keyframes vegas-wheel { to { transform: rotate(360deg); } }

@@ -1,6 +1,6 @@
 
 <!doctype html>
-<html lang="pl">
+<html lang="pl" data-theme="neon">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,6 +8,9 @@
 
   <link rel="stylesheet" href="/style.css?v=game-result-v2">
   <link rel="stylesheet" href="/slots.css?v=slots-v2">
+
+  <link rel="stylesheet" href="/neon.css?v=1">
+  <script src="/theme.js?v=1"></script>
 
   <script defer src="/vendor/supabase.js"></script>
   <script defer src="/slotsAnimation.js?v=slots-v2"></script>
@@ -21,8 +24,14 @@
 <body>
 <main>
   <header>
+    <label class="theme-picker">Motyw
+      <select id="theme">
+        <option value="neon">Neon Vegas</option>
+        <option value="classic">Klasyczny</option>
+      </select>
+    </label>
     <p class="eyebrow">WIRTUALNE ŻETONY · PROJEKT STUDENCKI</p>
-    <h1>Kasyno Pro</h1>
+    <h1>Kasyno <span>Pro</span></h1>
     <p class="muted">Graj dla zabawy. Bez wpłat i wypłat prawdziwych pieniędzy.</p>
   </header>
 

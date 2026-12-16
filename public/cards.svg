@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 330">
+  <defs>
+    <linearGradient id="paper" x2=".6" y2="1">
+      <stop stop-color="#fff"/><stop offset=".5" stop-color="#fff5da"/><stop offset="1" stop-color="#d696ff"/>
+    </linearGradient>
+    <linearGradient id="gold">
+      <stop stop-color="#d0790d"/><stop offset=".25" stop-color="#fff7ae"/><stop offset=".5" stop-color="#ffab19"/><stop offset=".85" stop-color="#fffad7"/><stop offset="1" stop-color="#d27800"/>
+    </linearGradient>
+    <g id="card">
+      <rect x="-73" y="-104" width="146" height="208" rx="14" fill="#91245c" stroke="#ff56c4" stroke-width="4"/>
+      <rect x="-73" y="-110" width="146" height="208" rx="14" fill="url(#paper)" stroke="url(#gold)" stroke-width="4"/>
+      <text x="-61" y="-66" font-family="Georgia,serif" font-weight="bold" font-size="40">A</text>
+    </g>
+    <g id="chip">
+      <circle r="50" cy="8" fill="#4a0b38" stroke="url(#gold)" stroke-width="3"/>
+      <circle r="50" stroke="url(#gold)" stroke-width="3"/>
+      <circle r="42" stroke="#fff4c0" stroke-width="13" stroke-dasharray="16.5" fill="none"/>
+      <circle r="31" stroke="url(#gold)" stroke-width="3"/>
+      <path d="M0-23 6-7 23-7 10 4 14 21 0 11-14 21-10 4-23-7-6-7Z" fill="url(#gold)"/>
+    </g>
+    <path id="spark" d="M0-24Q2-2 17 0Q2 2 0 24Q-2 2-17 0Q-2-2 0-24" fill="#fff6ad"/>
+  </defs>
+  <g transform="translate(145 147) rotate(-21)" fill="#ed0049">
+    <use href="#card"/>
+    <path d="M0 56C-107-23-25-63 0-23C25-63 107-23 0 56"/>
+  </g>
+  <g transform="translate(250 146) rotate(15)" fill="#200a48">
+    <use href="#card"/>
+    <path d="M0-54C-12-34-55-12-50 13Q-43 50-6 28L-19 57H19L6 28Q43 50 50 13C55-12 12-34 0-54"/>
+  </g>
+  <g fill="#e70059" transform="translate(113 271) rotate(-14) scale(1 .68)">
+    <use href="#chip"/><use href="#chip" y="-17"/><use href="#chip" y="-34"/>
+  </g>
+  <use href="#chip" fill="#5421bf" transform="translate(191 259) rotate(20)"/>
+  <use href="#chip" fill="#00899b" transform="translate(293 260) rotate(-22) scale(.91 .66)"/>
+  <use href="#spark" x="48" y="58"/><use href="#spark" x="365" y="172"/>
+  <use href="#spark" transform="translate(200 118) scale(.65)"/>
+  <use href="#spark" transform="translate(337 45) scale(.6)"/>
+</svg>
