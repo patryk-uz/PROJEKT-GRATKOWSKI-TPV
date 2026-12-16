@@ -28,14 +28,14 @@
     const reducedMotion = window.matchMedia &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const duration = reducedMotion
-      ? turbo ? 750 : 1100
-      : turbo ? 900 : 1750;
+      ? turbo ? 500 : 1100
+      : turbo ? 550 : 1750;
     const stagger = reducedMotion
-      ? turbo ? 160 : 260
-      : turbo ? 170 : 340;
+      ? turbo ? 90 : 260
+      : turbo ? 100 : 340;
     const stepsPerReel = reducedMotion
       ? turbo ? 12 : 18
-      : turbo ? 18 : 28;
+      : turbo ? 14 : 28;
 
     let frameId = null;
     let startedAt = null;

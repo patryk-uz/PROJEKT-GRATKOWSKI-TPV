@@ -79,6 +79,26 @@
 
       <p class="result slots-result" data-slots-result aria-live="polite"></p>
       <p class="muted small slots-feedback" data-slots-feedback role="status" aria-live="polite"></p>
+
+      <section class="slots-history" aria-labelledby="slots-history-title">
+        <h3 id="slots-history-title">Twoje ostatnie 20 spinów</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Czas</th>
+                <th>Wynik</th>
+                <th>Stawka</th>
+                <th>Mnożnik</th>
+                <th>Wypłata</th>
+                <th>Saldo po spinie</th>
+              </tr>
+            </thead>
+            <tbody data-slots-history></tbody>
+          </table>
+        </div>
+        <p class="muted" data-slots-history-empty>Nie masz jeszcze zapisanych spinów.</p>
+      </section>
     `;
 
     const form = root.querySelector('[data-slots-form]');
@@ -88,6 +108,8 @@
     const spinButton = root.querySelector('[data-slots-spin]');
     const result = root.querySelector('[data-slots-result]');
     const feedback = root.querySelector('[data-slots-feedback]');
+    const historyBody = root.querySelector('[data-slots-history]');
+    const emptyHistory = root.querySelector('[data-slots-history-empty]');
     const reels = [...root.querySelectorAll('[data-slot-reel]')];
 
     let spinning = false;
@@ -108,8 +130,40 @@
 
       betInput.disabled = spinning;
       spinButton.disabled = spinning || locked || !validBet;
-      spinButton.textContent = spinning ? 'Kręcenie…' : 'Zakręć slotami';
+      spinButton.textContent = spinning
+        ? turboInput.checked ? 'Turbo: kręcenie…' : 'Kręcenie…'
+        : 'Zakręć slotami';
       root.classList.toggle('is-spinning', spinning);
+      root.classList.toggle('is-turbo', turboInput.checked);
+    }
+
+    function renderHistory(rows) {
+      const recentSpins = Array.isArray(rows) ? rows.slice(0, 20) : [];
+      historyBody.replaceChildren();
+      emptyHistory.hidden = recentSpins.length > 0;
+
+      recentSpins.forEach(spin => {
+        const row = document.createElement('tr');
+        const playedAt = new Date(spin.played_at);
+        const values = [
+          Number.isNaN(playedAt.getTime())
+            ? '—'
+            : playedAt.toLocaleString('pl-PL'),
+          Array.isArray(spin.symbols) ? spin.symbols.join(' ') : '—',
+          spin.bet,
+          `×${spin.multiplier}`,
+          spin.payout,
+          spin.balance_after
+        ];
+
+        values.forEach(value => {
+          const cell = document.createElement('td');
+          cell.textContent = String(value);
+          row.append(cell);
+        });
+
+        historyBody.append(row);
+      });
     }
 
     function stopAutoSpin() {
@@ -233,13 +287,18 @@
         feedback.textContent = '';
       }
     });
+    turboInput.addEventListener('change', updateControls);
     root.querySelector('[data-slots-back]').addEventListener('click', onBack);
 
+    renderHistory([]);
     updateControls();
 
     return {
       update() {
         updateControls();
+      },
+      setHistory(rows) {
+        renderHistory(rows);
       },
       destroy() {
         if (destroyed) return;
@@ -249,6 +308,7 @@
         notifyCancel();
         form.removeEventListener('submit', spin);
         betInput.removeEventListener('input', updateControls);
+        turboInput.removeEventListener('change', updateControls);
         root.replaceChildren();
       }
     };
