@@ -1,29 +1,51 @@
+
 (() => {
   'use strict';
 
-  window.initBlackjack = function initBlackjack(panel) {
-    const dealerCards = panel.querySelector('#blackjack-dealer');
-    const playerCards = panel.querySelector('#blackjack-player');
-    const dealerScore = panel.querySelector('#blackjack-dealer-score');
-    const playerScore = panel.querySelector('#blackjack-player-score');
-    const result = panel.querySelector('#blackjack-result');
-    const dealButton = panel.querySelector('#blackjack-deal');
-    const hitButton = panel.querySelector('#blackjack-hit');
-    const standButton = panel.querySelector('#blackjack-stand');
+  // Blackjack: karty i zasady w JS, wyłącznie żetony w Supabase.
+  window.initBlackjack = function initBlackjack(panel, { client, onBalanceChange } = {}) {
+    const $ = id => panel.querySelector('#' + id);
+    const dealerCards = $('blackjack-dealer');
+    const playerCards = $('blackjack-player');
+    const dealerScore = $('blackjack-dealer-score');
+    const playerScore = $('blackjack-player-score');
+    const result = $('blackjack-result');
+    const dealButton = $('blackjack-deal');
+    const hitButton = $('blackjack-hit');
+    const standButton = $('blackjack-stand');
+    const betInput = $('blackjack-bet');
+
+    let userId = null;
     let round = null;
+    let busy = false;
+    let sessionVersion = 0;
+    let lastError = '';
+
+    const storageKey = () => `casino-blackjack-demo-${userId}`;
+
+    function saveRound() {
+      if (userId && round) {
+        localStorage.setItem(storageKey(), JSON.stringify(round));
+      }
+    }
+
+    function removeSavedRound() {
+      if (userId) localStorage.removeItem(storageKey());
+    }
 
     function shuffledDeck() {
       const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
       const deck = ['♠', '♥', '♦', '♣'].flatMap(suit =>
-        ranks.map((rank, index) => ({
+        ranks.map(rank => ({
           label: rank + suit,
-          value: rank === 'A' ? 11 : Math.min(index + 1, 10)
+          value: rank === 'A' ? 11 : ['J', 'Q', 'K'].includes(rank) ? 10 : Number(rank)
         }))
       );
 
-      for (let index = deck.length - 1; index > 0; index--) {
-        const other = Math.floor(Math.random() * (index + 1));
-        [deck[index], deck[other]] = [deck[other], deck[index]];
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
       }
 
       return deck;
@@ -46,9 +68,13 @@
       return total;
     }
 
-    function renderHand(container, cards, hideSecondCard, openingDeal) {
+    function isNatural(hand) {
+      return hand.length === 2 && score(hand) === 21;
+    }
+
+    function renderHand(container, cards, hiddenSecond, animate) {
       cards.forEach((card, index) => {
-        const hidden = hideSecondCard && index === 1;
+        const hidden = hiddenSecond && index === 1;
         const label = hidden ? 'Zakryta karta' : card.label;
         const previous = container.children[index];
 
@@ -66,7 +92,7 @@
           element.classList.add('is-red');
         }
 
-        if (openingDeal) {
+        if (animate) {
           const position = index * 2 + Number(container === dealerCards);
           element.style.animationDelay = `${position * 85}ms`;
         }
@@ -75,100 +101,330 @@
           element.classList.add('is-revealed');
         }
 
-        if (previous) previous.replaceWith(element);
-        else container.append(element);
+        if (previous) {
+          previous.replaceWith(element);
+        } else {
+          container.append(element);
+        }
       });
+
+      while (container.children.length > cards.length) {
+        container.lastElementChild.remove();
+      }
     }
 
-    function render(openingDeal = false) {
-      const active = Boolean(round && !round.outcome);
+    function render(animate = false) {
+      const playing = round?.stage === 'playing';
+      const unresolved = round?.stage === 'starting' || round?.stage === 'settling';
 
-      dealButton.disabled = active;
-      dealButton.textContent = round?.outcome ? 'Nowa runda' : 'Rozdaj karty';
-      hitButton.disabled = !active;
-      standButton.disabled = !active;
-      dealerScore.textContent = round && !active ? `${score(round.dealer)} pkt` : '';
-      playerScore.textContent = round ? `${score(round.player)} pkt` : '';
+      betInput.disabled = busy || playing || unresolved;
+      dealButton.disabled = busy || playing || !userId;
+      hitButton.disabled = busy || !playing;
+      standButton.disabled = busy || !playing;
 
-      if (round) {
-        renderHand(dealerCards, round.dealer, active, openingDeal);
-        renderHand(playerCards, round.player, false, openingDeal);
+      dealButton.textContent = busy
+        ? 'Łączenie…'
+        : unresolved
+          ? 'Ponów / sprawdź'
+          : round?.stage === 'finished'
+            ? 'Nowa runda'
+            : 'Rozdaj karty';
+
+      if (!round?.player || !round?.dealer) {
+        dealerCards.replaceChildren();
+        playerCards.replaceChildren();
+
+        dealerScore.textContent = '';
+        playerScore.textContent = '';
+
+        result.textContent = lastError || (
+          !userId
+            ? 'Zaloguj się, aby zagrać.'
+            : unresolved
+              ? 'Kliknij „Ponów / sprawdź”, aby wznowić rozpoczęcie rundy.'
+              : 'Wybierz stawkę i rozdaj karty.'
+        );
+        return;
       }
 
-      result.textContent = round?.outcome || (active ? 'Dobierz kartę albo spasuj.' : '');
+      renderHand(dealerCards, round.dealer, playing, animate);
+      renderHand(playerCards, round.player, false, animate);
+
+      dealerScore.textContent = playing ? '' : `${score(round.dealer)} pkt`;
+      playerScore.textContent = `${score(round.player)} pkt`;
+
+      const messages = {
+        blackjack: 'Blackjack! Wygrywasz.',
+        win: 'Wygrywasz!',
+        push: 'Remis. Zwrot stawki.',
+        loss: 'Krupier wygrywa.'
+      };
+
+      result.textContent = lastError || (
+        playing
+          ? `Stawka: ${round.bet} żetonów. Dobierz kartę albo spasuj.`
+          : round.stage === 'settling'
+            ? 'Runda zakończona. Oczekiwanie na rozliczenie w Supabase.'
+            : round.stage === 'finished'
+              ? `${messages[round.outcome] || 'Koniec rundy.'} Wypłata: ${round.payout} żetonów.`
+              : 'Trwa rozpoczynanie rundy.'
+      );
     }
 
-    function stand() {
-      if (!round || round.outcome) return;
+    async function rpc(name, args) {
+      if (!client) {
+        throw new Error('Nie przekazano klienta Supabase do Blackjacka.');
+      }
+
+      const { data, error } = await client.rpc(name, args);
+      if (error) throw error;
+
+      return data;
+    }
+
+    async function refreshWallet() {
+      if (typeof onBalanceChange === 'function') {
+        try {
+          await onBalanceChange();
+        } catch (error) {
+          console.warn('Nie udało się odświeżyć portfela:', error);
+        }
+      }
+    }
+
+    // Ponowienie tego samego request_id nie wypłaci dwa razy.
+    async function settle() {
+      if (busy || round?.stage !== 'settling') return;
+
+      const version = sessionVersion;
+      const current = round;
+
+      busy = true;
+      lastError = '';
+      render();
+
+      try {
+        const data = await rpc('casino_blackjack_demo_settle', {
+          p_request_id: current.requestId,
+          p_outcome: current.outcome
+        });
+
+        if (version !== sessionVersion || round !== current) return;
+
+        current.payout = Number(data.payout);
+        current.stage = 'finished';
+
+        removeSavedRound();
+        await refreshWallet();
+      } catch (error) {
+        if (version === sessionVersion) {
+          lastError = `${error?.message || 'Błąd rozliczenia.'} Kliknij „Ponów / sprawdź”.`;
+        }
+      } finally {
+        if (version === sessionVersion) {
+          busy = false;
+          render();
+        }
+      }
+    }
+
+    async function finish(outcome) {
+      if (busy || round?.stage !== 'playing') return;
+
+      round.outcome = outcome;
+      round.stage = 'settling';
+      saveRound();
+
+      await settle();
+    }
+
+    async function start() {
+      if (busy || !userId || round?.stage === 'playing') return;
+
+      if (round?.stage === 'settling') {
+        return settle();
+      }
+
+      if (round?.stage !== 'starting') {
+        const bet = Number(betInput.value);
+
+        if (!Number.isSafeInteger(bet) || bet < 1 || bet > 1000) {
+          lastError = 'Stawka musi wynosić od 1 do 1000 żetonów.';
+          render();
+          return;
+        }
+
+        round = {
+          requestId: crypto.randomUUID(),
+          bet,
+          stage: 'starting'
+        };
+
+        // Zapis przed wysłaniem RPC.
+        saveRound();
+      }
+
+      const version = sessionVersion;
+      const current = round;
+
+      busy = true;
+      lastError = '';
+      render();
+
+      try {
+        const data = await rpc('casino_blackjack_demo_start', {
+          p_request_id: current.requestId,
+          p_bet: current.bet
+        });
+
+        if (version !== sessionVersion || round !== current) return;
+
+        if (data.state === 'settled') {
+          current.stage = 'finished';
+          current.outcome = data.outcome;
+          current.payout = Number(data.payout);
+          removeSavedRound();
+        } else {
+          // Karty losowane lokalnie, zgodnie z wersją demonstracyjną.
+          const deck = shuffledDeck();
+
+          current.deck = deck;
+          current.player = [deck.pop(), deck.pop()];
+          current.dealer = [deck.pop(), deck.pop()];
+          current.stage = 'playing';
+
+          saveRound();
+          render(true);
+        }
+
+        await refreshWallet();
+      } catch (error) {
+        if (version === sessionVersion) {
+          lastError =
+            `${error?.message || 'Nie udało się rozpocząć rundy.'} ` +
+            'Kliknij „Ponów / sprawdź”, aby ponowić tę samą próbę.';
+        }
+      } finally {
+        if (version === sessionVersion) {
+          busy = false;
+          render();
+        }
+      }
+
+      if (
+        version !== sessionVersion ||
+        round !== current ||
+        current.stage !== 'playing'
+      ) {
+        return;
+      }
+
+      const playerBJ = isNatural(current.player);
+      const dealerBJ = isNatural(current.dealer);
+
+      if (playerBJ && dealerBJ) {
+        await finish('push');
+      } else if (playerBJ) {
+        await finish('blackjack');
+      } else if (dealerBJ) {
+        await finish('loss');
+      }
+    }
+
+    async function stand() {
+      if (busy || round?.stage !== 'playing') return;
 
       while (score(round.dealer) < 17) {
         round.dealer.push(round.deck.pop());
       }
 
+      saveRound();
+
       const player = score(round.player);
       const dealer = score(round.dealer);
 
-      if (dealer > 21 || player > dealer) round.outcome = 'Wygrywasz!';
-      else if (player === dealer) round.outcome = 'Remis.';
-      else round.outcome = 'Krupier wygrywa.';
-
-      render();
+      if (dealer > 21 || player > dealer) {
+        await finish('win');
+      } else if (player === dealer) {
+        await finish('push');
+      } else {
+        await finish('loss');
+      }
     }
 
-    dealButton.addEventListener('click', () => {
-      if (round && !round.outcome) return;
+    dealButton.addEventListener('click', start);
+    standButton.addEventListener('click', stand);
 
-      dealerCards.replaceChildren();
-      playerCards.replaceChildren();
-
-      const deck = shuffledDeck();
-      const firstPlayerCard = deck.pop();
-      const firstDealerCard = deck.pop();
-
-      round = {
-        deck,
-        player: [firstPlayerCard, deck.pop()],
-        dealer: [firstDealerCard, deck.pop()],
-        outcome: ''
-      };
-
-      const playerBlackjack = score(round.player) === 21;
-      const dealerBlackjack = score(round.dealer) === 21;
-
-      if (playerBlackjack && dealerBlackjack) round.outcome = 'Remis. Oboje macie blackjacka.';
-      else if (playerBlackjack) round.outcome = 'Blackjack! Wygrywasz.';
-      else if (dealerBlackjack) round.outcome = 'Krupier wygrywa blackjackiem.';
-
-      render(true);
-      (hitButton.disabled ? dealButton : hitButton).focus();
-    });
-
-    hitButton.addEventListener('click', () => {
-      if (!round || round.outcome) return;
+    hitButton.addEventListener('click', async () => {
+      if (busy || round?.stage !== 'playing') return;
 
       round.player.push(round.deck.pop());
+      saveRound();
+
       const total = score(round.player);
 
-      if (total === 21) {
-        stand();
-        return;
+      if (total > 21) {
+        await finish('loss');
+      } else if (total === 21) {
+        await stand();
+      } else {
+        render();
       }
-
-      if (total > 21) round.outcome = 'Przegrywasz. Masz więcej niż 21 punktów.';
-      render();
     });
 
-    standButton.addEventListener('click', stand);
+    async function restore() {
+      if (!userId) return;
+
+      try {
+        const saved = localStorage.getItem(storageKey());
+        if (!saved) return;
+
+        const data = JSON.parse(saved);
+
+        if (
+          !data ||
+          typeof data.requestId !== 'string' ||
+          !Number.isSafeInteger(data.bet) ||
+          data.bet < 1 ||
+          data.bet > 1000 ||
+          !['starting', 'playing', 'settling'].includes(data.stage)
+        ) {
+          throw new Error('Niepoprawny zapis rundy.');
+        }
+
+        round = data;
+        lastError = '';
+        render();
+
+        if (round.stage === 'settling') {
+          await settle();
+        }
+      } catch (error) {
+        lastError = 'Nie udało się odczytać lokalnie zapisanej rundy.';
+        console.warn(error);
+        render();
+      }
+    }
 
     render();
 
     return {
-      reset() {
+      setUser(id) {
+        sessionVersion++;
+        userId = id || null;
         round = null;
-        dealerCards.replaceChildren();
-        playerCards.replaceChildren();
+        busy = false;
+        lastError = '';
         render();
       },
+
+      restore,
+
+      reset() {
+        // Nie przerywamy aktywnej rundy przy przejściu do menu.
+        render();
+      },
+
       focus() {
         (hitButton.disabled ? dealButton : hitButton).focus();
       }
