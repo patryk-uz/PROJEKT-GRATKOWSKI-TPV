@@ -242,7 +242,10 @@
         animationCancel = window.createSlotsAnimation(reels, symbols, {
           symbols: SLOT_SYMBOLS,
           turbo,
-          onReelStop: index => reels[index].classList.add('is-stopped')
+          onReelStop: index => {
+            reels[index].classList.add('is-stopped');
+            window.CasinoAudio?.playReelStop(index);
+          }
         });
 
         const animationResult = await animationCancel.finished;

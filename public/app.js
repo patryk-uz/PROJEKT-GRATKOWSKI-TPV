@@ -133,7 +133,8 @@
     getBalance: () => balance,
     isLocked: () => busy || !user,
     onSpinStart: () => {
-      roulette.ensureAudio();
+      window.CasinoAudio.ensureAudio();
+      window.CasinoAudio.playAction();
       busy = true;
       controls();
       status('Losowanie slotów…');
@@ -144,7 +145,7 @@
         $('balance').textContent = String(balance);
         renderLobby();
         syncMyLobbyState();
-        roulette.playResultSound(outcome.won);
+        window.CasinoAudio.playResult(outcome.won ? 'win' : 'loss');
         status('');
         const history = saveSlotsHistory(user.id, {
           played_at: new Date().toISOString(),

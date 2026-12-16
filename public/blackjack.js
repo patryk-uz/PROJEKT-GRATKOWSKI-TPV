@@ -96,6 +96,7 @@
           ? 'PRZEGRAŁEŚ'
           : 'REMIS';
 
+          window.CasinoAudio?.playResult(outcome);
       window.showGameResult({ outcome, title, detail });
     }
 
@@ -268,6 +269,8 @@
 
     async function start() {
       if (busy || !userId || round?.stage === 'playing') return;
+      window.CasinoAudio?.ensureAudio();
+      window.CasinoAudio?.playAction();
 
       if (round?.stage === 'settling') {
         return settle();
@@ -323,6 +326,9 @@
 
           saveRound();
           render(true);
+          [...current.player, ...current.dealer].forEach((_, index) => {
+            window.CasinoAudio?.playCard(index, index * 0.09);
+          });
         }
 
         await refreshWallet();
@@ -365,8 +371,14 @@
     async function stand() {
       if (busy || round?.stage !== 'playing') return;
 
+      window.CasinoAudio?.ensureAudio();
+      window.CasinoAudio?.playAction();
+      const dealerCardCount = round.dealer.length;
       while (score(round.dealer) < 17) {
         round.dealer.push(round.deck.pop());
+      }
+      for (let index = dealerCardCount; index < round.dealer.length; index++) {
+        window.CasinoAudio?.playCard(index, (index - dealerCardCount) * 0.09);
       }
 
       saveRound();
@@ -389,6 +401,8 @@
     hitButton.addEventListener('click', async () => {
       if (busy || round?.stage !== 'playing') return;
 
+      window.CasinoAudio?.ensureAudio();
+      window.CasinoAudio?.playCard(round.player.length);
       round.player.push(round.deck.pop());
       saveRound();
 

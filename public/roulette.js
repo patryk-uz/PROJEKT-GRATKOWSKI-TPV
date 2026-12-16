@@ -37,99 +37,7 @@
     let busy = false;
     let generation = 0;
     let wheelRotation = 0;
-    let audioContext = null;
-    let rouletteTickTimer = null;
-    let soundEnabled = localStorage.getItem('casino-sound') !== 'off';
-
-    // Audio feedback for the wheel and round result.
-    function ensureAudio() {
-      if (!soundEnabled) return null;
-      if (!audioContext) {
-        const AudioContextClass =
-          window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return null;
-        audioContext = new AudioContextClass();
-      }
-      if (audioContext.state === 'suspended') {
-        audioContext.resume().catch(() => {});
-      }
-      return audioContext;
-    }
-
-    function playTone(
-      frequency,
-      duration,
-      volume = 0.05,
-      type = 'triangle',
-      delay = 0
-    ) {
-      const context = ensureAudio();
-      if (!context) return;
-      const start = context.currentTime + delay;
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(volume, start);
-      gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start(start);
-      oscillator.stop(start + duration);
-    }
-
-    function stopRouletteSound() {
-      if (rouletteTickTimer) clearTimeout(rouletteTickTimer);
-      rouletteTickTimer = null;
-    }
-
-    function startRouletteSound(duration) {
-      stopRouletteSound();
-      if (!soundEnabled) return;
-      ensureAudio();
-      playTone(110, 0.12, 0.025, 'sawtooth');
-      const startedAt = performance.now();
-      function tick() {
-        if (!soundEnabled) return;
-        const elapsed = performance.now() - startedAt;
-        const progress = Math.min(elapsed / duration, 1);
-        if (progress >= 1) return;
-        playTone(
-          620 - progress * 240,
-          0.035,
-          0.018 + progress * 0.012,
-          'triangle'
-        );
-        rouletteTickTimer = setTimeout(
-          tick,
-          65 + progress * progress * 170
-        );
-      }
-      tick();
-    }
-
-    function playResultSound(won) {
-      stopRouletteSound();
-      if (!soundEnabled) return;
-      if (won) {
-        [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach(
-          (frequency, index) => {
-            playTone(
-              frequency,
-              index >= 3 ? 0.42 : 0.28,
-              0.075,
-              index % 2 ? 'triangle' : 'square',
-              index * 0.11
-            );
-          }
-        );
-        playTone(1046.5, 0.9, 0.035, 'sine', 0.62);
-      } else {
-        playTone(220, 0.32, 0.06, 'sawtooth');
-        playTone(174.61, 0.38, 0.055, 'triangle', 0.22);
-        playTone(130.81, 0.55, 0.065, 'sine', 0.48);
-      }
-    }
+    const audio = window.CasinoAudio;
 
     // Show roulette outcome using the shared full-screen result overlay.
     function showResult(row, bet) {
@@ -151,12 +59,6 @@
               : 'Saldo bez zmian'
         } · Saldo: ${row.balance_after}`
       });
-    }
-
-    function updateSoundButton() {
-      const button = $('sound-toggle');
-      button.textContent = soundEnabled ? 'Dźwięk: wł.' : 'Dźwięk: wył.';
-      button.setAttribute('aria-pressed', String(soundEnabled));
     }
 
     function buildWheel() {
@@ -213,7 +115,7 @@
       );
       stage.classList.add('is-spinning');
       const duration = reducedMotion ? 350 : 2800;
-      startRouletteSound(duration);
+      audio.startRoulette(duration);
       const ballFrames = [];
       if (reducedMotion) {
         ballFrames.push({ transform: 'rotate(0deg) translateY(-104px)' });
@@ -308,7 +210,7 @@
     async function spin(event) {
       event.preventDefault();
       if (busy || isLocked() || !user) return;
-      ensureAudio();
+      audio.ensureAudio();
       const bet = Number($('bet').value);
       const type = $('bet-type').value;
       const number = Number($('number').value);
@@ -373,8 +275,14 @@
         localStorage.removeItem(key);
         pending = null;
         await animate(row.result);
-        const won = Number(row.payout) > Number(row.bet ?? bet);
-        playResultSound(won);
+        const payout = Number(row.payout);
+        const staked = Number(row.bet ?? bet);
+        const outcome = payout > staked
+          ? 'win'
+          : payout === 0
+            ? 'loss'
+            : 'push';
+        audio.playResult(outcome);
         showResult(row, bet);
         const color = row.result === 0
           ? 'zielony'
@@ -410,31 +318,14 @@
     }
 
     buildWheel();
-    updateSoundButton();
     $('bet-type').addEventListener('change', () => {
       $('number-label').hidden = $('bet-type').value !== 'number';
     });
     $('bet-form').addEventListener('submit', spin);
     $('back').addEventListener('click', onBack);
-    $('sound-toggle').addEventListener('click', () => {
-      soundEnabled = !soundEnabled;
-      localStorage.setItem(
-        'casino-sound',
-        soundEnabled ? 'on' : 'off'
-      );
-      updateSoundButton();
-      if (soundEnabled) {
-        ensureAudio();
-        playTone(523.25, 0.08, 0.04, 'triangle');
-      } else {
-        stopRouletteSound();
-      }
-    });
     return {
       setUser,
       update,
-      ensureAudio,
-      playResultSound,
       formatBetType: type => LABELS[type] || type
     };
   };
