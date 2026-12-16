@@ -8,7 +8,8 @@ PODMIANA
 2. Na GitHubie wejdź do istniejącego folderu public.
 3. Add file → Upload files.
 4. Przeciągnij ZAWARTOŚĆ public z paczki: index.html, app.js, style.css,
-   _headers oraz folder vendor. Zatwierdź Commit changes.
+slots.css, slotsAnimation.js, Slots.js, blackjack.js, _headers oraz folder vendor.
+Zatwierdź Commit changes.
    Nie twórz public/public. Nie wgrywaj samego ZIP-a.
 5. Stare vendor/react.js, vendor/react-dom.js i ich LICENSE możesz usunąć.
    Ta wersja ich nie ładuje. Stare src/app.jsx i pliki Babel też nie są potrzebne.
@@ -40,8 +41,9 @@ Jeśli wdrożenia już działają z folderem public, nie musisz zmieniać ustawi
 
 ZACHOWANE FUNKCJE
 Ciemne menu i karty gier, rejestracja/logowanie, wirtualne saldo,
-ruletka z zakładami na kolor, parzystość i numer, historia ostatnich 20 rund.
-Slots pozostaje oznaczone jako „Wkrótce” — pierwotny projekt nie miał tej gry.
+ruletka z zakładami na kolor, parzystość i numer, sloty 777 z auto-spin/turbo,
+blackjack oraz historia ostatnich 20 rund. Rozliczenie slotów pozostaje po stronie
+przeglądarki; nie jest to endpoint Supabase i nie zapisuje rund slotów w tabeli.
 Nie pokazujemy wymyślonych graczy ani cudzych prywatnych sald.
 
 SPRAWDZENIE

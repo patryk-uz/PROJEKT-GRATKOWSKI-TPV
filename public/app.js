@@ -35,6 +35,7 @@
   let busy = false;
   let authBusy = false;
   let generation = 0;
+  let slots = null;
 
   let wheelRotation = 0;
   let audioContext = null;
@@ -423,6 +424,8 @@
     $('back').disabled = busy;
     $('login').disabled = authBusy;
     $('signup').disabled = authBusy;
+
+    if (slots) slots.update();
   }
 
   // Integracja Blackjacka z istniejącym klientem Supabase.
@@ -437,6 +440,39 @@
     $('slots').hidden = game !== 'slots';
     $('blackjack').hidden = game !== 'blackjack';
   }
+
+  slots = window.initSlots($('slots'), {
+    getBalance: () => balance,
+    isLocked: () => busy || !user,
+    onSpinStart: () => {
+      ensureAudio();
+      busy = true;
+      controls();
+      status('Losowanie slotów…');
+    },
+    onSpinComplete: outcome => {
+      try {
+        balance += outcome.balanceDelta;
+        $('balance').textContent = String(balance);
+        renderLobby();
+        syncMyLobbyState();
+        playResultSound(outcome.won);
+        status('');
+      } finally {
+        busy = false;
+        controls();
+      }
+    },
+    onSpinCancel: () => {
+      busy = false;
+      controls();
+    },
+    onError: error => status(message(error)),
+    onBack: () => {
+      showGame('menu');
+      $('open-slots').focus();
+    }
+  });
 
   function renderHistory(rows) {
     $('history').replaceChildren();
@@ -1009,87 +1045,6 @@
     }
   }
 
-  // Sloty 777 — dotychczasowy kod kolegi, bez zmian.
-  const SLOT_SYMBOLS = ['7️⃣', '🍒', '🍋', '🔔', '💎'];
-
-  async function spinSlots(event) {
-    event.preventDefault();
-    if (busy || !user) return;
-    ensureAudio();
-
-    const bet = Number($('slots-bet').value);
-    if (!Number.isSafeInteger(bet) || bet < 1 || bet > 1000 || balance === null || bet > balance) {
-      status('Stawka musi wynosić 1–1000 żetonów i nie przekraczać salda.');
-      return;
-    }
-
-    busy = true;
-    controls();
-    status('Losowanie slotów…');
-    $('slots-result').textContent = '';
-
-    const reelEls = [$('reel-1'), $('reel-2'), $('reel-3')];
-    reelEls.forEach(el => el.classList.add('spinning'));
-
-    const animInterval = setInterval(() => {
-      reelEls.forEach(el => {
-        el.textContent = SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)];
-      });
-    }, 80);
-
-    try {
-      setTimeout(() => {
-        clearInterval(animInterval);
-        reelEls.forEach(el => el.classList.remove('spinning'));
-
-        const res1 = SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)];
-        const res2 = SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)];
-        const res3 = SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)];
-
-        reelEls[0].textContent = res1;
-        reelEls[1].textContent = res2;
-        reelEls[2].textContent = res3;
-
-        let multiplier = 0;
-
-        if (res1 === '7️⃣' && res2 === '7️⃣' && res3 === '7️⃣') {
-          multiplier = 10;
-        } else if (res1 === res2 && res2 === res3) {
-          multiplier = 5;
-        } else if (
-          (res1 === '7️⃣' && res2 === '7️⃣') ||
-          (res2 === '7️⃣' && res3 === '7️⃣') ||
-          (res1 === '7️⃣' && res3 === '7️⃣')
-        ) {
-          multiplier = 2;
-        }
-
-        const payout = bet * multiplier;
-
-        balance += payout - bet;
-        $('balance').textContent = String(balance);
-
-        renderLobby();
-        syncMyLobbyState();
-        playResultSound(payout > 0);
-
-        $('slots-result').textContent = payout > 0
-          ? `Wygrana! Otrzymujesz ${payout} żetonów (Mnożnik ×${multiplier}).`
-          : `Brak wygranej. Strata: ${bet} żetonów.`;
-
-        status('');
-        busy = false;
-        controls();
-      }, 1000);
-    } catch (e) {
-      clearInterval(animInterval);
-      reelEls.forEach(el => el.classList.remove('spinning'));
-      status(message(e));
-      busy = false;
-      controls();
-    }
-  }
-
   $('auth-form').addEventListener('submit', event => {
     event.preventDefault();
     authenticate(false);
@@ -1101,7 +1056,6 @@
   $('back').addEventListener('click', () => showGame('menu'));
 
   $('open-slots').addEventListener('click', () => showGame('slots'));
-  $('slots-back').addEventListener('click', () => showGame('menu'));
 
   $('open-blackjack').addEventListener('click', () => {
     showGame('blackjack');
@@ -1118,7 +1072,6 @@
   });
 
   $('bet-form').addEventListener('submit', spin);
-  $('slots-bet-form').addEventListener('submit', spinSlots);
 
   $('sound-toggle').addEventListener('click', () => {
     soundEnabled = !soundEnabled;
