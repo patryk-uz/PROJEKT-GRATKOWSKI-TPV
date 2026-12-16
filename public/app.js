@@ -365,6 +365,42 @@
   updateSoundButton();
 
   const key = () => 'casino-pending-' + user.id;
+  const slotsHistoryKey = userId => `casino-slots-history-${userId}`;
+
+  function readSlotsHistory(userId) {
+    const value = localStorage.getItem(slotsHistoryKey(userId));
+    if (!value) return [];
+
+    const rows = JSON.parse(value);
+    if (!Array.isArray(rows)) {
+      throw new Error('Nieprawidłowy format historii slotów.');
+    }
+
+    return rows.filter(row =>
+      row &&
+      typeof row.played_at === 'string' &&
+      Array.isArray(row.symbols) &&
+      row.symbols.length === 3 &&
+      row.symbols.every(symbol => typeof symbol === 'string') &&
+      Number.isSafeInteger(row.bet) &&
+      Number.isSafeInteger(row.multiplier) &&
+      Number.isSafeInteger(row.payout) &&
+      Number.isFinite(row.balance_after)
+    ).slice(0, 20);
+  }
+
+  function saveSlotsHistory(userId, entry) {
+    try {
+      const rows = [entry, ...readSlotsHistory(userId)].slice(0, 20);
+      localStorage.setItem(slotsHistoryKey(userId), JSON.stringify(rows));
+      return rows;
+    } catch (e) {
+      status(
+        'Spin został rozliczony, ale nie udało się zapisać historii slotów.'
+      );
+      return null;
+    }
+  }
 
   const message = error => {
     const text = error?.message ||
@@ -458,6 +494,15 @@
         syncMyLobbyState();
         playResultSound(outcome.won);
         status('');
+        const history = saveSlotsHistory(user.id, {
+          played_at: new Date().toISOString(),
+          symbols: outcome.symbols,
+          bet: outcome.bet,
+          multiplier: outcome.multiplier,
+          payout: outcome.payout,
+          balance_after: balance
+        });
+        if (history) slots.setHistory(history);
       } finally {
         busy = false;
         controls();
@@ -804,6 +849,7 @@
     balance = null;
     pending = null;
     busy = false;
+    slots.setHistory([]);
 
     $('balance').textContent = '—';
     $('account').textContent = user?.email || '';
@@ -824,6 +870,14 @@
     controls();
 
     if (!user) return;
+
+    try {
+      slots.setHistory(readSlotsHistory(user.id));
+    } catch (e) {
+      status(
+        'Nie udało się odczytać historii slotów z pamięci przeglądarki.'
+      );
+    }
 
     const expected = generation;
 
