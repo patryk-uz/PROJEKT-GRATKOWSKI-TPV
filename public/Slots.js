@@ -242,6 +242,7 @@
         animationCancel = window.createSlotsAnimation(reels, symbols, {
           symbols: SLOT_SYMBOLS,
           turbo,
+          onReelStep: window.CasinoAudio?.playReelStep,
           onReelStop: index => {
             reels[index].classList.add('is-stopped');
             window.CasinoAudio?.playReelStop(index);
