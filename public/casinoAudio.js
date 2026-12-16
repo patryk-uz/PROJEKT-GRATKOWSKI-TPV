@@ -24,7 +24,7 @@
 
   function loadNeon() {
     if (!isNeon() || loading || neonBuffer) return;
-    loading = fetch('/neon.wav?v=1')
+    loading = fetch('/neon.wav?v=2')
       .then(response => {
         if (!response.ok) throw new Error(response.statusText);
         return response.arrayBuffer();

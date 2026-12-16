@@ -116,6 +116,20 @@
       stage.classList.add('is-spinning');
       const duration = reducedMotion ? 350 : 2800;
       audio.startRoulette(duration);
+      if (!reducedMotion && document.documentElement.dataset.theme === 'neon') {
+        // 39 uderzeń zapadki w pierwszych 2,8 s nagrania neon.wav.
+        const frames = [];
+        for (let i = 0; i < 39; i++) {
+          const hit = 13 + 2665 * (1 - (1 - i / 38) ** 0.53);
+          for (const [ms, angle] of [[-12, 0], [0, -13], [22, 0]]) {
+            frames.push({
+              offset: (hit + ms) / duration,
+              transform: `translateX(-50%) rotate(${angle}deg)`
+            });
+          }
+        }
+        stage.querySelector('.roulette-pointer').animate(frames, duration);
+      }
       const ballFrames = [];
       if (reducedMotion) {
         ballFrames.push({ transform: 'rotate(0deg) translateY(-104px)' });
