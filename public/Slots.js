@@ -2,6 +2,7 @@
   'use strict';
 
   const SLOT_SYMBOLS = ['7️⃣', '🍒', '🍋', '🔔', '💎'];
+  const RESULT_PAUSE_MS = 900;
 
   function randomSymbol() {
     return SLOT_SYMBOLS[Math.floor(Math.random() * SLOT_SYMBOLS.length)];
@@ -106,6 +107,7 @@
     const autoInput = root.querySelector('[data-slots-auto]');
     const turboInput = root.querySelector('[data-slots-turbo]');
     const spinButton = root.querySelector('[data-slots-spin]');
+    const backButton = root.querySelector('[data-slots-back]');
     const result = root.querySelector('[data-slots-result]');
     const feedback = root.querySelector('[data-slots-feedback]');
     const historyBody = root.querySelector('[data-slots-history]');
@@ -129,6 +131,7 @@
       const locked = Boolean(isLocked());
 
       betInput.disabled = spinning;
+      backButton.disabled = spinning;
       spinButton.disabled = spinning || locked || !validBet;
       spinButton.textContent = spinning
         ? turboInput.checked ? 'Turbo: kręcenie…' : 'Kręcenie…'
@@ -256,10 +259,14 @@
           return;
         }
 
-        reels.forEach(reel => reel.classList.remove('is-stopped'));
         if (outcome.won) {
           reels.forEach(reel => reel.classList.add('is-winner'));
         }
+        // Pozostaw cały układ widoczny po zatrzymaniu ostatniego bębna.
+        await new Promise(resolve => window.setTimeout(resolve, RESULT_PAUSE_MS));
+        if (destroyed) return;
+        reels.forEach(reel => reel.classList.remove('is-stopped'));
+
         result.textContent = outcome.won
           ? `Wygrana! Wypłata ${outcome.payout} żetonów (mnożnik ×${multiplier}).`
           : `Brak wygranej. Strata: ${bet} żetonów.`;
@@ -303,7 +310,7 @@
       }
     });
     turboInput.addEventListener('change', updateControls);
-    root.querySelector('[data-slots-back]').addEventListener('click', onBack);
+    backButton.addEventListener('click', onBack);
 
     renderHistory([]);
     updateControls();
